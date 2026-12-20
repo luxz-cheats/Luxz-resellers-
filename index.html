@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Luxz Resellers – Tienda y recargas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f5f9;--sf:#fff;--tx:#1b1d2a;--mu:#6b6f85;--bd:#e0e2ec;--ac:#5865f2;--ok:#1f9d55;--er:#d64545;--wa:#d98e04}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--sf:#1a1d28;--tx:#eceef6;--mu:#9aa0b8;--bd:#2a2e3d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--sf);border-bottom:1px solid var(--bd)}
+.burger{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:10px;width:42px;height:42px;font-size:20px;cursor:pointer}
+.logo{font-weight:800;font-size:18px}.bal{margin-left:auto;background:var(--ac);color:#fff;border-radius:20px;padding:5px 12px;font-weight:700;font-size:14px}
+#ov{position:fixed;inset:0;background:#0008;z-index:40;display:none}#ov.on{display:block}
+nav{position:fixed;top:0;bottom:0;left:0;width:250px;max-width:80%;background:var(--sf);z-index:50;transform:translateX(-105%);transition:.2s;padding:16px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--bd)}
+nav.on{transform:none}
+nav button{text-align:left;background:none;border:0;color:var(--tx);padding:12px;border-radius:10px;font-size:15px;cursor:pointer}
+nav button.a{background:var(--ac);color:#fff}nav .u{color:var(--mu);font-size:13px;padding:4px 12px 12px}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:17px;margin:16px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.pad{padding:14px}.card img{width:100%;height:150px;object-fit:cover;display:block}
+.ph{height:150px;display:flex;align-items:center;justify-content:center;font-size:40px;background:var(--bd)}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:12px;color:#fff}
+.online,.approved{background:var(--ok)}.offline,.rejected{background:var(--er)}.maintenance,.pending{background:var(--wa)}
+button.b{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer}
+button.b:disabled{opacity:.45;cursor:not-allowed}button.g{background:var(--bd);color:var(--tx)}button.d{background:var(--er)}
+input,select,textarea{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;margin:4px 0 10px}
+label{font-size:13px;color:var(--mu)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:20px;padding:8px 14px;cursor:pointer}.chip.a{background:var(--ac);color:#fff;border-color:var(--ac)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.mu{color:var(--mu);font-size:13px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#login .card{max-width:380px;width:100%;text-align:center}.disc{background:#5865f2;width:100%;font-size:16px;padding:13px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:99;display:none}
+.hero{background:linear-gradient(135deg,#5865f2,#8a5cf6);color:#fff;border-radius:16px;padding:26px}
+.av{width:28px;height:28px;border-radius:50%;vertical-align:middle}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body><div id="app"></div><div id="toast"></div>
+<script>
+/* ====== CONFIGURA AQUÍ (Supabase > Project Settings > API) ====== */
+const SUPABASE_URL='https://awauizxcvvmijlyvjklb.supabase.co';
+const SUPABASE_KEY='sb_publishable_WReOCY1Dl3M2I7O2pWY1Wg_TvafEBae';
+/* ================================================================ */
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={online:'Online',offline:'Offline',maintenance:'En mantenimiento'};
+const RS={pending:'Pendiente',approved:'Aprobada',rejected:'Rechazada'};
+let P=null,uid=null,products=[],methods=[],view='home',menu=false,tab='prod',edit=null,imgBlob=null,imgUrl='',amt=10,mid=null;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2800)};
+const go=v=>{view=v;menu=false;edit=null;imgBlob=null;imgUrl='';render()};
+
+async function init(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session){uid=null;P=null;return loginScreen()}
+  uid=session.user.id;await loadProfile();
+  if(!P)return toast('No se pudo cargar tu perfil. ¿Ejecutaste supabase.sql?');
+  await loadCatalog();render()}
+sb.auth.onAuthStateChange((ev,s)=>{
+  if(ev==='SIGNED_OUT')setTimeout(init,0);
+  else if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&(s?.user?.id||null)!==uid)setTimeout(init,0)});
+async function loadProfile(){const{data}=await sb.from('profiles').select('*').eq('id',uid).single();P=data}
+async function loadCatalog(){
+  const[a,b]=await Promise.all([sb.from('products').select('*').order('id'),sb.from('payment_methods').select('*').order('id')]);
+  products=a.data||[];methods=b.data||[]}
+function loginScreen(){$('#app').innerHTML=`<div id="login"><div class="card pad"><div style="font-size:44px">🛒</div><h1>Luxz Resellers</h1>
+  <p class="mu">Debes iniciar sesión con Discord para entrar a la tienda.</p>
+  <button class="b disc" onclick="discord()">Continuar con Discord</button></div></div>`}
+async function discord(){
+  const{error}=await sb.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});
+  if(error)toast(error.message)}
+async function logout(){await sb.auth.signOut()}
+
+async function render(){
+  const m=[['home','🏠 Inicio'],['cat','📦 Catálogo'],['rec','💳 Recargar saldo'],['acc','👤 Mi cuenta']];
+  if(P.is_admin)m.push(['adm','⚙️ Panel admin']);
+  if(view==='adm'&&!P.is_admin)view='home';
+  const body=await({home,cat,rec,acc,adm}[view])();
+  $('#app').innerHTML=`<header><button class="burger" onclick="menu=!menu;render()" aria-label="Menú">☰</button><span class="logo">Luxz Resellers</span><span class="bal">$${(+P.balance).toFixed(2)}</span></header>
+  <nav class="${menu?'on':''}"><div class="u">${P.avatar?`<img class="av" src="${esc(P.avatar)}" alt=""> `:''}${esc(P.discord_name)}</div>
+  ${m.map(x=>`<button class="${view===x[0]?'a':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
+  <button style="margin-top:auto" onclick="logout()">🚪 Cerrar sesión</button></nav>
+  <div id="ov" class="${menu?'on':''}" onclick="menu=false;render()"></div><main>${body}</main>`}
+
+function card(p){const ok=p.status==='online';return `<div class="card">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'<div class="ph">🎁</div>'}<div class="pad">
+  <span class="badge ${p.status}">${ST[p.status]}</span><h3 style="margin:8px 0 2px;font-size:16px">${esc(p.name)}</h3><p class="mu" style="margin:0 0 10px">${esc(p.description)}</p>
+  <div class="row" style="justify-content:space-between"><b>$${(+p.price).toFixed(2)}</b><button class="b" ${ok?'':'disabled'} onclick="buy(${p.id})">${ok?'Comprar':ST[p.status]}</button></div></div></div>`}
+async function home(){await loadCatalog();return `<div class="hero"><h1 style="margin:0">Bienvenido, ${esc(P.discord_name)}</h1><p>Recarga saldo y compra tus productos digitales en segundos.</p>
+  <button class="b g" onclick="go('rec')">Recargar saldo</button> <button class="b g" onclick="go('cat')">Ver catálogo</button></div>
+  <h2>Destacados</h2><div class="grid">${products.filter(p=>p.status==='online').slice(0,3).map(card).join('')||'<p class="mu">Aún no hay productos online.</p>'}</div>`}
+async function cat(){await loadCatalog();return `<h1>Catálogo</h1><div class="grid">${products.map(card).join('')||'<p class="mu">Catálogo vacío.</p>'}</div>`}
+async function buy(id){const{error}=await sb.rpc('buy_product',{p_id:id});
+  if(error)return toast(error.message);toast('Compra realizada ✔');await loadProfile();render()}
+
+async function rec(){await loadCatalog();const ms=methods.filter(m=>m.enabled);
+  if(!ms.find(m=>m.id===mid))mid=ms[0]?.id;const cm=ms.find(m=>m.id===mid);
+  return `<h1>Recargar saldo</h1><div class="card pad"><label>Monto</label><div class="row" style="margin:6px 0">${[5,10,20,50,100].map(a=>`<button class="chip ${amt===a?'a':''}" onclick="amt=${a};render()">$${a}</button>`).join('')}</div>
+  <input type="number" min="1" placeholder="Otro monto" onchange="amt=+this.value||amt;render()">
+  <label>Método de pago</label><div class="row" style="margin:6px 0 10px">${ms.map(m=>`<button class="chip ${m.id===mid?'a':''}" onclick="mid=${m.id};render()">${esc(m.name)}</button>`).join('')||'<span class="mu">No hay métodos activos.</span>'}</div>
+  ${cm?`<div class="card pad" style="background:var(--bg)"><b>Instrucciones</b><p style="white-space:pre-wrap;margin:6px 0">${esc(cm.info)}</p></div>
+  <label style="display:block;margin-top:10px">Referencia o comprobante</label><input id="rf" placeholder="N.º de operación"><button class="b" onclick="sendReq()">Enviar solicitud de $${amt}</button>`:''}</div>
+  <p class="mu">Tu saldo se acredita cuando un administrador confirma el pago.</p>`}
+async function sendReq(){const r=$('#rf').value.trim(),m=methods.find(x=>x.id===mid);
+  if(!r||!(amt>0)||!m)return toast('Completa monto y referencia');
+  const{error}=await sb.from('recharges').insert({user_id:uid,amount:amt,method:m.name,reference:r});
+  if(error)return toast(error.message);toast('Solicitud enviada');go('acc')}
+
+async function acc(){await loadProfile();
+  const[a,b]=await Promise.all([sb.from('recharges').select('*').eq('user_id',uid).order('id',{ascending:false}),sb.from('orders').select('*').eq('user_id',uid).order('id',{ascending:false})]);
+  const f=d=>new Date(d).toLocaleString('es');
+  return `<h1>Mi cuenta</h1><div class="card pad"><b>${esc(P.discord_name)}</b><br><span class="mu">Saldo</span> <b>$${(+P.balance).toFixed(2)}</b></div>
+  <h2>Recargas</h2>${(a.data||[]).map(r=>`<div class="item"><span>$${r.amount} · ${esc(r.method)}<br><span class="mu">${f(r.created_at)}</span></span><span class="badge ${r.status}">${RS[r.status]}</span></div>`).join('')||'<p class="mu">Sin recargas.</p>'}
+  <h2>Compras</h2>${(b.data||[]).map(o=>`<div class="item"><span>${esc(o.product_name)}<br><span class="mu">${f(o.created_at)}</span></span><b>$${(+o.price).toFixed(2)}</b></div>`).join('')||'<p class="mu">Sin compras.</p>'}`}
+
+/* ================= ADMIN ================= */
+async function adm(){await loadCatalog();
+  const T=[['prod','Productos'],['pay','Pagos'],['req','Recargas']];
+  const c=await({prod:aProd,pay:aPay,req:aReq}[tab])();
+  return `<h1>Panel admin</h1><div class="tabs">${T.map(t=>`<button class="chip ${tab===t[0]?'a':''}" onclick="tab='${t[0]}';edit=null;imgBlob=null;imgUrl='';render()">${t[1]}</button>`).join('')}</div>${c}`}
+function aProd(){const e=edit&&products.find(p=>p.id===edit)||{name:'',price:'',description:'',status:'online',image_url:''};
+  const shown=imgBlob?URL.createObjectURL(imgBlob):e.image_url;
+  return `<div class="card pad"><b>${edit?'Editar producto':'Nuevo producto'}</b>
+  <label style="display:block;margin-top:8px">Nombre</label><input id="pn" value="${esc(e.name)}"><label>Precio</label><input id="pp" type="number" step="0.01" value="${esc(e.price)}">
+  <label>Descripción</label><textarea id="pd" rows="3">${esc(e.description)}</textarea><label>Estado</label><select id="ps">${Object.keys(ST).map(k=>`<option value="${k}" ${e.status===k?'selected':''}>${ST[k]}</option>`).join('')}</select>
+  <label>Imagen</label><input type="file" accept="image/*" onchange="pick(this)">${shown?`<img src="${shown}" style="height:80px;border-radius:8px" alt="">`:''}
+  <div class="row"><button class="b" onclick="saveP()">Guardar</button>${edit?'<button class="b g" onclick="go(\'adm\')">Cancelar</button>':''}</div></div>
+  <h2>Productos (${products.length})</h2>${products.map(p=>`<div class="item"><span>${esc(p.name)} · $${p.price}<br><span class="badge ${p.status}">${ST[p.status]}</span></span><span class="row"><button class="b g" onclick="edit=${p.id};imgBlob=null;render()">Editar</button><button class="b d" onclick="delP(${p.id})">✕</button></span></div>`).join('')}`}
+function pick(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+  const s=Math.min(1,600/im.width),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  c.toBlob(b=>{imgBlob=b;const keep=['pn','pp','pd','ps'].map(k=>$('#'+k).value);render().then(()=>['pn','pp','pd','ps'].forEach((k,j)=>$('#'+k).value=keep[j]))},'image/jpeg',.8)};im.src=r.result};r.readAsDataURL(f)}
+async function saveP(){const n=$('#pn').value.trim(),pr=parseFloat($('#pp').value);if(!n||isNaN(pr))return toast('Nombre y precio obligatorios');
+  const o={name:n,price:pr,description:$('#pd').value,status:$('#ps').value};
+  if(imgBlob){const path=Date.now()+'.jpg';const up=await sb.storage.from('products').upload(path,imgBlob,{contentType:'image/jpeg'});
+    if(up.error)return toast(up.error.message);o.image_url=sb.storage.from('products').getPublicUrl(path).data.publicUrl}
+  const{error}=edit?await sb.from('products').update(o).eq('id',edit):await sb.from('products').insert(o);
+  if(error)return toast(error.message);toast('Producto guardado');edit=null;imgBlob=null;render()}
+async function delP(id){if(!confirm('¿Eliminar producto?'))return;const{error}=await sb.from('products').delete().eq('id',id);if(error)toast(error.message);render()}
+
+function aPay(){const e=edit&&methods.find(m=>m.id===edit)||{name:'',info:'',enabled:true};
+  return `<div class="card pad"><b>${edit?'Editar método':'Nuevo método de pago'}</b><label style="display:block;margin-top:8px">Nombre</label><input id="mn" value="${esc(e.name)}">
+  <label>Instrucciones / datos de pago</label><textarea id="mi" rows="3">${esc(e.info)}</textarea><label><input id="mo" type="checkbox" style="width:auto" ${e.enabled?'checked':''}> Activo</label>
+  <div class="row"><button class="b" onclick="saveM()">Guardar</button>${edit?'<button class="b g" onclick="go(\'adm\')">Cancelar</button>':''}</div></div>
+  <h2>Métodos</h2>${methods.map(m=>`<div class="item"><span>${esc(m.name)}<br><span class="badge ${m.enabled?'online':'offline'}">${m.enabled?'Activo':'Inactivo'}</span></span><span class="row"><button class="b g" onclick="edit=${m.id};render()">Editar</button><button class="b d" onclick="delM(${m.id})">✕</button></span></div>`).join('')}`}
+async function saveM(){const n=$('#mn').value.trim();if(!n)return toast('Pon un nombre');const o={name:n,info:$('#mi').value,enabled:$('#mo').checked};
+  const{error}=edit?await sb.from('payment_methods').update(o).eq('id',edit):await sb.from('payment_methods').insert(o);
+  if(error)return toast(error.message);edit=null;render()}
+async function delM(id){const{error}=await sb.from('payment_methods').delete().eq('id',id);if(error)toast(error.message);render()}
+
+async function aReq(){const{data}=await sb.from('recharges').select('*,profiles(discord_name)').order('id',{ascending:false});
+  return `<h2>Solicitudes de recarga</h2>${(data||[]).map(r=>`<div class="item"><span><b>${esc(r.profiles?.discord_name)}</b> · $${r.amount} · ${esc(r.method)}<br><span class="mu">Ref: ${esc(r.reference)} · ${new Date(r.created_at).toLocaleString('es')}</span></span>
+  ${r.status==='pending'?`<span class="row"><button class="b" onclick="dec(${r.id},true)">✔</button><button class="b d" onclick="dec(${r.id},false)">✕</button></span>`:`<span class="badge ${r.status}">${RS[r.status]}</span>`}</div>`).join('')||'<p class="mu">Sin solicitudes.</p>'}`}
+async function dec(id,ok){const{error}=await sb.rpc('review_recharge',{r_id:id,approve:ok});if(error)toast(error.message);render()}
+
+init();
+</script></body></html>
